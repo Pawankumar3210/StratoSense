@@ -192,3 +192,12 @@ def normalize(raw: np.ndarray, stats: NormalizationStats) -> tuple[np.ndarray, n
     x = (unit - mean) / std
     x[:, ~valid] = 0.0
     return x.astype(np.float32, copy=False), valid
+
+
+def select_bands(x: np.ndarray, bands: tuple[str, ...]) -> np.ndarray:
+    """Pick ``bands`` (in the given order) from a full ``(4, H, W)`` array."""
+    try:
+        idx = [BAND_ORDER.index(b) for b in bands]
+    except ValueError as exc:
+        raise PreprocessingError(f"Unknown band in {bands}; valid bands are {BAND_ORDER}.") from exc
+    return x[idx]

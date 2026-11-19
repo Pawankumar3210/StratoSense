@@ -61,6 +61,9 @@ class SplitConfig:
 class TrainConfig:
     """Initial training settings from the project spec; tuned later against validation."""
 
+    # Input bands, in order. The product model uses all four; an RGB-only subset is for the
+    # optional RGB-vs-RGB+NIR experiment and is never served by the API.
+    bands: tuple[str, ...] = BAND_ORDER
     in_channels: int = NUM_BANDS
     out_channels: int = 1
     encoder_filters: tuple[int, ...] = (32, 64, 128, 256)

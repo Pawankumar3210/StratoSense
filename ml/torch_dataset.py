@@ -8,8 +8,9 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 
+from ml.config import BAND_ORDER
 from ml.dataset import PatchRecord, load_patch
-from ml.preprocessing import NormalizationStats, normalize
+from ml.preprocessing import NormalizationStats, normalize, select_bands
 
 
 def apply_dihedral(k: int, *arrays: np.ndarray) -> tuple[np.ndarray, ...]:
@@ -42,12 +43,14 @@ class CloudPatchDataset(Dataset):
         stats: NormalizationStats,
         *,
         augment: bool = False,
+        bands: tuple[str, ...] = BAND_ORDER,
     ) -> None:
         if any(r.gt_path is None for r in records):
             raise ValueError("CloudPatchDataset needs ground truth for every record.")
         self.records = list(records)
         self.stats = stats
         self.augment = augment
+        self.bands = tuple(bands)
 
     def __len__(self) -> int:
         return len(self.records)
@@ -56,6 +59,7 @@ class CloudPatchDataset(Dataset):
         raw, mask = load_patch(self.records[idx])
         assert mask is not None
         x, valid = normalize(raw, self.stats)
+        x = select_bands(x, self.bands)
         y = mask.astype(np.float32)
         v = valid.astype(np.float32)
         if self.augment:

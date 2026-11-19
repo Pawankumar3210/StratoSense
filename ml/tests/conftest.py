@@ -95,3 +95,53 @@ def make_fake_dataset(root: Path, *, gt_dirname: str = "train_gt", nest: str | N
 @pytest.fixture(scope="session")
 def fake_root(tmp_path_factory) -> Path:
     return make_fake_dataset(tmp_path_factory.mktemp("fake38"))
+
+
+# ---- synthetic *test* split with complete-scene reference masks ------------------------------
+TEST_SCENE = "LC08_L1TP_100001_20160201_20170201_01_T1"
+TEST_SCENE_SHAPE = (700, 720)  # padded grid is 2x2 tiles = 768x768
+CLOUD_BOX = (slice(200, 400), slice(150, 500))
+NODATA_ROWS = 50  # interior nodata strip at the top of the scene (reference label 0)
+CLOUD_RED, CLEAR_RED = 50000, 10000
+
+
+def make_fake_test_split(root: Path, scene_id: str = TEST_SCENE) -> Path:
+    """Test split whose cloud pixels are exactly the bright-red rectangle in the reference mask.
+    The scene is zero-padded with centred floor offsets and cut into official-named tiles."""
+    split = root / "38-Cloud_test"
+    for band in BAND_ORDER:
+        (split / f"test_{band}").mkdir(parents=True, exist_ok=True)
+    (split / "Entire_scene_gts").mkdir(exist_ok=True)
+
+    h, w = TEST_SCENE_SHAPE
+    rng = np.random.default_rng(5)
+    scene = rng.integers(8000, 20000, (4, h, w)).astype(np.uint16)
+    scene[0] = CLEAR_RED
+    scene[0][CLOUD_BOX] = CLOUD_RED
+    scene[:, :NODATA_ROWS, :] = 0
+    gt = np.zeros((h, w), np.uint8)
+    gt[CLOUD_BOX] = 255
+
+    padded = np.zeros((4, 768, 768), np.uint16)
+    top, left = (768 - h) // 2, (768 - w) // 2
+    padded[:, top : top + h, left : left + w] = scene
+    names, idx = [], 0
+    for r in (1, 2):
+        for c in (1, 2):
+            idx += 1
+            name = f"patch_{idx}_{r}_by_{c}_{scene_id}"
+            names.append(name)
+            tile = padded[:, (r - 1) * 384 : r * 384, (c - 1) * 384 : c * 384]
+            for i, band in enumerate(BAND_ORDER):
+                _write_tif(split / f"test_{band}" / f"{band}_{name}.TIF", tile[i])
+    _write_tif(split / "Entire_scene_gts" / f"edited_corrected_gts_{scene_id}.TIF", gt)
+    with (split / "test_patches_38-Cloud.csv").open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["name"])
+        writer.writerows([[n] for n in names])
+    return root
+
+
+@pytest.fixture
+def fake_test_root(tmp_path) -> Path:
+    return make_fake_test_split(tmp_path)
