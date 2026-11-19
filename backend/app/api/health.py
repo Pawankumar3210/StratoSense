@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
 from app import __version__
+from app.api.deps import get_models
 from app.config import Settings, get_settings
 from app.schemas.response import HealthResponse, ReadyResponse
-from app.services.model_registry import inspect_model
+from app.services.model_service import ModelService
 
 router = APIRouter(tags=["health"])
 
@@ -21,18 +22,17 @@ def health(settings: Settings = Depends(get_settings)) -> HealthResponse:
 @router.get(
     "/ready",
     response_model=ReadyResponse,
-    responses={503: {"model": ReadyResponse, "description": "Model not loaded"}},
+    responses={503: {"model": ReadyResponse, "description": "Model not ready"}},
     summary="Readiness check (true only when a real trained model is loaded)",
 )
-def ready(settings: Settings = Depends(get_settings)):
-    status = inspect_model(settings)
+def ready(models: ModelService = Depends(get_models)):
+    st = models.status
     body = ReadyResponse(
-        ready=status.ready,
-        model_loaded=status.model_loaded,
-        model_version=status.model_version,
-        device=status.device,
-        reason=status.reason,
+        ready=st.ready,
+        state=st.state,
+        model_loaded=models.loaded is not None,
+        model_version=models.loaded.model_version if models.loaded else None,
+        device=st.device,
+        reason=st.reason,
     )
-    if status.ready:
-        return body
-    return JSONResponse(status_code=503, content=body.model_dump())
+    return body if st.ready else JSONResponse(status_code=503, content=body.model_dump())

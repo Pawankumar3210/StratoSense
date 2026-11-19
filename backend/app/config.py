@@ -23,6 +23,15 @@ class Settings(BaseSettings):
     model_sha256: str = ""
     max_upload_mb: int = 50
     cors_origins: str = "http://localhost:5173"  # comma-separated exact origins
+    max_image_pixels: int = 2048 * 2048  # protects small CPU-only hosts
+    max_concurrent_predictions: int = 1
+    queue_timeout_seconds: int = 120
+    result_ttl_minutes: int = 30
+    max_stored_analyses: int = 20
+    model_download_timeout_seconds: int = 300
+    temp_dir: Path | None = None
+    samples_dir: Path = Path("samples")
+    metrics_dir: Path = Path("artifacts/metrics")
 
     @field_validator("max_upload_mb")
     @classmethod
@@ -49,6 +58,17 @@ class Settings(BaseSettings):
     def resolved_model_path(self) -> Path:
         """Relative ``MODEL_PATH`` values are resolved against the repository root."""
         return self.model_path if self.model_path.is_absolute() else REPO_ROOT / self.model_path
+
+    def _resolve(self, path: Path) -> Path:
+        return path if path.is_absolute() else REPO_ROOT / path
+
+    @property
+    def resolved_samples_dir(self) -> Path:
+        return self._resolve(self.samples_dir)
+
+    @property
+    def resolved_metrics_dir(self) -> Path:
+        return self._resolve(self.metrics_dir)
 
     @property
     def max_upload_bytes(self) -> int:

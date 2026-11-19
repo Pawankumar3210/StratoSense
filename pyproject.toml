@@ -31,7 +31,9 @@ extend-exclude = ["frontend", ".venv", "notebooks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+# Line breaks are owned by `ruff format`; it cannot split long string literals.
+ignore = ["E501"]
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI's Depends() in argument defaults is the documented idiom.
-extend-immutable-calls = ["fastapi.Depends"]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File"]
