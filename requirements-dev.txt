@@ -1,4 +1,5 @@
 # Everything needed to develop and test StratoSense locally.
+# Also install PyTorch first (CPU build is enough): pip install torch --index-url https://download.pytorch.org/whl/cpu
 -r backend/requirements.txt
 -r ml/requirements.txt
 pytest==9.2.0

@@ -2,58 +2,75 @@
 
 **Satellite Cloud Intelligence, Pixel by Pixel.**
 
-StratoSense segments clouds in four-band (Red, Green, Blue, Near-Infrared) Landsat 8 imagery with a U-Net trained on the
-[38-Cloud](https://github.com/SorourMo/38-Cloud-A-Cloud-Segmentation-Dataset) dataset, and reports cloud coverage over the valid pixels of a scene.
+StratoSense detects clouds in four-band (Red, Green, Blue, Near-Infrared) Landsat 8 imagery with a U-Net trained on the
+[38-Cloud](https://github.com/SorourMo/38-Cloud-A-Cloud-Segmentation-Dataset) dataset. It reports cloud coverage over the valid
+pixels and lets you inspect, compare and export the result.
 
-![StratoSense overview, dark theme](docs/images/overview-dark.png)
+![StratoSense overview](docs/images/overview-light.png)
 
-## Project status
+## Project status — read this first
 
-> **Foundation stage.** The model has **not** been trained and no predictions can be made yet. The app says so wherever it matters.
+**All software is built and tested. The model has not been trained, because the dataset was not available while building.**
+Nothing here claims accuracy, and the app shows "model not loaded" and "performance unavailable" until you complete the data steps below.
 
 | Area | State |
 |---|---|
-| Repository structure, config, CI workflow, docs | Done |
-| FastAPI app with `/api/v1/health` and `/api/v1/ready` (503 until a real model loads) | Done, tested |
-| React shell: navigation, dark/light theme, live pipeline status | Done, tested, built |
-| ML: name-based band matching, scene-level split, normalization, official scene reconstruction | Done, tested on **synthetic** fixtures |
-| Exploration notebook | Written; executed only against synthetic data |
-| **Verified on the real 38-Cloud data** | **Not yet** (see `docs/dataset.md`, "To confirm") |
-| U-Net, loss, metrics, training, evaluation | Not started |
-| Prediction/export API, analysis workspace, gallery, performance page, 3D Earth, logo kit | Not started |
-| Deployment (Vercel / Render), model artifact | Not started; nothing is live |
+| ML package: data loading, scene split, normalization, U-Net, BCE+Dice loss, metrics, tiled inference, training, official scene-level evaluation, RGB-vs-NIR comparison, checkpointing | Built; **151 Python tests** pass (with the backend), on synthetic fixtures |
+| FastAPI backend: GeoTIFF validation and band confirmation, predict, threshold recompute, images, 5 exports, samples, performance, model info, checksum-verified model download, temp storage, concurrency guard | Built and tested; exercised end to end with the real server |
+| React app: analysis workspace, comparison slider, zoom/pan, animated mask reveal, coverage analytics, exports, session history, gallery, performance dashboard, mission/methodology/about, 3D Earth illustration, dark/light themes, logo kit | Built; **39 frontend tests** pass; checked in a real browser |
+| Training notebooks (`01` exploration, `02` Colab training) | Written; smoke-executed on synthetic data only |
+| Docs: dataset, methodology, architecture, deployment, report draft, slides outline, 35 viva Q&As | Written; report has **[TO COMPLETE]** sections that need your real results |
+| Dockerfile, `render.yaml`, `vercel.json`, `scripts/verify_deployment.py` | Written; the verifier was tested against a local server; Docker/Render/Vercel were **not** run |
+| **Verified on the real 38-Cloud data** | **Not yet** |
+| **Trained model, test-set metrics** | **Not yet** |
+| **Public deployment** | **Not yet** — nothing is live |
 
-## Quick start
+## What you do next (in order)
+1. **Get the data**: download 38-Cloud (Kaggle `sorour/38cloud-cloud-segmentation-in-satellite-images`) and set `STRATOSENSE_DATA_ROOT`.
+2. **Check my assumptions on real data**: run `notebooks/01_data_exploration.ipynb`; tick the checklist in `docs/dataset.md`; fix anything that differs.
+3. **Train and evaluate** in Colab with `notebooks/02_model_training.ipynb` (GPU). Commit `artifacts/normalization.json` and `artifacts/metrics/*`.
+4. **Samples**: `python -m ml.prepare_samples --data-root "$STRATOSENSE_DATA_ROOT"`; commit `samples/`.
+5. **Publish the model** and **deploy** following `docs/deployment.md`, then run `scripts/verify_deployment.py`.
+6. **Finish the report** (`docs/project_report.md`) with your measured numbers and screenshots.
 
+## Run locally
 ```bash
-python -m venv .venv && . .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements-dev.txt && pip install -e .
 pytest && ruff check .
 
-# API
-cd backend && uvicorn app.main:app --reload --port 8000
+# API (second terminal). Without a checkpoint it reports "model unavailable" honestly.
+cd backend && uvicorn app.main:app --port 8000
+# or with a trained model:  MODEL_PATH=/path/to/stratosense_unet.pth SAMPLES_DIR=../samples uvicorn app.main:app --port 8000
 
-# Frontend (second terminal)
-cd frontend && cp .env.example .env && npm install && npm run dev      # http://localhost:5173
+# Frontend (third terminal)
+cd frontend && echo "VITE_API_BASE_URL=http://localhost:8000" > .env && npm install && npm run dev   # http://localhost:5173
 npm run typecheck && npm test && npm run build
 ```
-Copy `.env.example` to `backend/.env` to change backend settings. PyTorch is installed separately (preinstalled on Colab).
+Backend settings (`.env.example`): `MODEL_PATH`, `MODEL_ARTIFACT_URL` + `MODEL_SHA256`, `MAX_UPLOAD_MB`, `MAX_IMAGE_PIXELS`, `CORS_ORIGINS`, …
 
-## Data and training (when the dataset is available)
-```bash
-export STRATOSENSE_DATA_ROOT=/path/to/38-Cloud      # contains 38-Cloud_training and 38-Cloud_test
-jupyter notebook notebooks/01_data_exploration.ipynb
-python -m ml.compute_stats --data-root "$STRATOSENSE_DATA_ROOT"    # training scenes only
-```
+## How it works
+Four 16-bit bands → fixed band order and nodata mask → normalization with training-only statistics → tiled U-Net (384 px, overlapping, blended)
+→ per-pixel cloud scores → validation-selected threshold → mask and coverage = cloud pixels / valid pixels. Details: `docs/methodology.md`,
+`docs/architecture.md`.
+
+Design choices that matter: scene-level train/validation split (no spatial leakage); official test protocol reproduced by stitching complete
+scenes, reported both on all pixels and on valid pixels; the threshold is tuned on validation only; uploads need confirmed band order; the 3D
+Earth is a labelled illustration and no model output is projected on it.
 
 ## Repository layout
-`ml/` data, preprocessing, scene reconstruction (shared with the backend) · `backend/` FastAPI · `frontend/` React + Vite + Tailwind ·
-`notebooks/` · `docs/` · `artifacts/` (metrics; checkpoints are git-ignored) · `samples/` · `CLAUDE.md` (working agreement).
+`ml/` data, model, training, evaluation, inference · `backend/` FastAPI · `frontend/` React + Vite + Tailwind · `notebooks/` ·
+`docs/` · `artifacts/` (metrics tracked; checkpoints git-ignored) · `samples/` · `scripts/` (brand assets, deployment check) · `CLAUDE.md`.
+
+## Limitations
+Landsat-8-style 16-bit data only; thin cloud/haze counts as cloud; shadows not modelled; scores are not calibrated probabilities; CPU inference
+limits image size (default 2048 × 2048); results will be measured on 38-Cloud only. The hosted instance may sleep on free plans (see deployment guide).
 
 ## Attribution
-Dataset: 38-Cloud by S. Mohajerani and P. Saeedi (Apache 2.0). Citations and notes in `docs/dataset.md`.
-Fonts: IBM Plex Sans (SIL OFL), bundled through `@fontsource`.
+Dataset: 38-Cloud by S. Mohajerani and P. Saeedi (Apache 2.0); citations in `docs/dataset.md`. Fonts: IBM Plex Sans (SIL OFL). Globe texture: a Blue Marble
+equirectangular image shipped in the MIT-licensed `three-globe` package; Blue Marble imagery originates from NASA, but confirm provenance on NASA's Visible Earth
+before redistributing. 3D rendering: Three.js, React Three Fiber, drei. Charts: Recharts.
 
-## Limitations (planned scope)
-Cloud segmentation for four-band Landsat-8-style 16-bit imagery only; not a weather product; sigmoid outputs are model scores, not calibrated probabilities.
-No project licence has been chosen yet; add `LICENSE` before publishing.
+## Team and licence
+Add team credits here. **No project licence has been chosen**: add a `LICENSE` file before publishing.

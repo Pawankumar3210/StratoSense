@@ -1,35 +1,53 @@
 # Architecture and decisions
 
 ```
- 38-Cloud (Landsat 8, 4 bands)           user GeoTIFF (4 bands, uint16)
-            │                                         │
-            ▼                                         ▼
-   ml/dataset.py  ──►  ml/preprocessing.py  ◄──  backend (validation, later)
-   (name-based matching,  (validity mask, training-only
-    scene-level split)      normalization stats)
-            │                        │
-            ▼                        ▼
-   training (Colab, GPU)  ──►  checkpoint (.pth, versioned artifact)
-                                     │
-                                     ▼
-                        FastAPI /api/v1  ──►  React frontend
+ 38-Cloud (Landsat 8, 4 bands)                      user GeoTIFF (4 bands, uint16)
+        │                                                     │
+        ▼                                                     ▼
+ ml/dataset.py ─► ml/preprocessing.py ◄───────────── backend/app/utils/validation.py
+ (name matching,   (validity mask, training-only       (band check + confirmation,
+  scene-level split) normalization)                     size/type limits)
+        │                        │
+        ▼                        ▼
+ ml/train.py (Colab GPU) ─► checkpoint (.pth + normalization + threshold)
+        │                        │  published as a versioned artifact, SHA-256 verified
+        ▼                        ▼
+ ml/evaluate.py          backend/app/services/model_service.py (load once)
+ (scene reconstruction)          │
+        │                        ▼
+        ▼               ml/inference.py (tiled) ─► analysis_service (16-bit scores, temp storage)
+ artifacts/metrics/*             │                              │
+        │                        ▼                              ▼
+        └──────► FastAPI /api/v1 (predict, analyses, images, exports, performance, samples)
+                                 │
+                                 ▼
+                      React frontend (Vercel)
 ```
 
-## Decisions (foundation stage)
+## Key decisions
 | Decision | Reason |
 |---|---|
-| Root `ml/` package is the single source of truth; the backend imports it | Preprocessing cannot drift between training and inference. Spec's `backend/app/ml/` becomes a thin adapter added with inference. |
-| `ml/preprocessing.py`, `dataset.py`, `scene.py` are NumPy/rasterio only | Backend and tests need no PyTorch; only `ml/torch_dataset.py` imports torch. |
-| Strict failures (`DatasetError`, `PreprocessingError`) | Unsupported inputs (wrong dtype, band count, label values, missing files) are rejected instead of producing misleading output. |
-| Nodata = all four bands equal 0 | Matches the black scene margin; a single zero band does not invalidate a pixel. Nodata is set to 0 after normalization and excluded from loss, metrics and coverage. |
-| Normalization = `raw/65535` then per-band mean/std from training scenes, stored in JSON | Reproducible, persisted, applied identically at train and serve time. Never per-image. |
-| Deterministic scene split by SHA-256 ranking | Identical across machines and Python versions; no patch-level leakage. |
-| `/ready` returns 503 until a real model is loaded | Truthful readiness; the browser logs the 503 as a console error while no model exists. `/health` stays 200 for platform health checks. |
-| Settings via pydantic-settings; production forbids `CORS_ORIGINS=*` | Matches the spec's security requirements; misconfiguration fails at startup. |
-| Frontend: Tailwind v4 with CSS-variable tokens, IBM Plex Sans self-hosted via `@fontsource` | Dark/light themes by swapping variables; no third-party font requests. |
-| Frontend dependencies limited to what exists | Three.js, React Three Fiber, Drei and Recharts are added with the globe and charts. |
-| Unbuilt modules are shown as "Planned" with what they need | No feature appears to work when it does not. |
-| API base URL from `VITE_API_BASE_URL`; localhost fallback only in dev builds | Verified absent from the production bundle. |
+| Single `ml/` package imported by training, evaluation and the backend | Preprocessing and inference cannot drift between training and serving. |
+| `preprocessing.py`, `dataset.py`, `scene.py` NumPy-only | Easy to test, no PyTorch needed to validate data handling. |
+| Strict failures instead of silent coercion | Wrong dtype, band count, labels or checksums are rejected, never guessed. |
+| Nodata = all four bands zero; excluded from loss, metrics and coverage | Matches the black scene margin. |
+| Normalization from training scenes only, stored in the checkpoint | No leakage; identical transform at serve time. |
+| Scene-level split by seeded SHA-256 ranking | Deterministic, no spatial leakage between train and validation. |
+| Threshold selected on validation, stored in the checkpoint | Test scenes stay untouched. |
+| Official test protocol reproduced (non-overlapping tiles, centred crop) plus a valid-pixel variant | Comparable with published numbers and correct for the product. |
+| Two-step upload (`/uploads` → `/predict`) | Lets the user verify bands from previews before anything runs; ambiguous files need explicit confirmation. |
+| 16-bit stored scores; threshold changes recompute mask/coverage server-side | Exact, fast, consistent with exports; no model re-run. |
+| `/ready` is 503 until a real model loads; no fallback model | Honest status; `/health` stays 200 for platform probes. |
+| Model downloaded at startup from `MODEL_ARTIFACT_URL`, SHA-256 verified | Keeps weights out of git; protects integrity. |
+| One worker, concurrency guard, image-size cap, TTL storage | Safe on small CPU hosts; uploads never stored permanently. |
+| Frontend: React + Tailwind v4 tokens; globe and charts lazy-loaded | Fast first load; theme by swapping CSS variables. |
+| The 3D Earth is a labelled illustration; no model output is projected on it | No georeferenced reprojection exists, so none is claimed. |
 
-## Backend modules (current)
-`app/main.py` (factory, CORS, sanitized 500s) · `app/config.py` · `app/api/health.py` · `app/services/model_registry.py` · `app/schemas/response.py`.
+## Backend layout
+`app/main.py` factory and lifespan · `app/config.py` · `app/api/` routes · `app/services/` model, analysis, images, exports, samples, performance ·
+`app/utils/` validation, temp storage, errors · `app/schemas/` Pydantic models. API reference: `/docs` on a running server.
+
+## Testing strategy
+Unit tests with hand-verifiable values; geometric correctness of scene reconstruction via a synthetic perfect detector; tiled-versus-full inference
+equality; API tests with a test-only untrained checkpoint (plumbing, never accuracy); frontend component and flow tests; a post-deployment
+verification script (`scripts/verify_deployment.py`). Synthetic fixtures mimic dataset *structure* only and are never presented as real data.

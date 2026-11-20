@@ -25,24 +25,29 @@ the "StratoSense Master Build Prompt" (kept by the team). This file is the worki
 - `notebooks/` — thin notebooks that call tested code in `ml/`.
 - `docs/` — dataset, architecture, deployment notes. `artifacts/` — metrics/checkpoints (checkpoints git-ignored).
 
-## Commands (repo root, venv active: `python -m venv .venv && . .venv/bin/activate`)
+## Commands (repo root)
 ```
+pip install torch --index-url https://download.pytorch.org/whl/cpu      # or your platform's build
 pip install -r requirements-dev.txt && pip install -e .
-pytest                                   # ml/tests + backend/tests
+pytest                                    # ml/tests + backend/tests
 ruff check . && ruff format --check .
-(cd backend && uvicorn app.main:app --reload --port 8000)   # needs PYTHONPATH=..:. or `pip install -e .`
-cd frontend && npm install && npm run dev      # http://localhost:5173
+(cd backend && uvicorn app.main:app --reload --port 8000)               # set MODEL_PATH etc. via env/.env
+cd frontend && npm install && npm run dev                                # VITE_API_BASE_URL in frontend/.env
 cd frontend && npm run typecheck && npm test && npm run build
-python -m ml.compute_stats --data-root "$STRATOSENSE_DATA_ROOT"   # needs the real dataset
+# data work (needs the real dataset): notebooks/01_data_exploration.ipynb, then
+python -m ml.compute_stats --data-root "$STRATOSENSE_DATA_ROOT"
+python -m ml.train --data-root "$STRATOSENSE_DATA_ROOT" --epochs 20     # Colab GPU recommended
+python -m ml.evaluate --data-root "$STRATOSENSE_DATA_ROOT"              # official test scenes, once
+python -m ml.compare ; python -m ml.package_model artifacts/checkpoints/stratosense_unet.pth
+python -m ml.prepare_samples --data-root "$STRATOSENSE_DATA_ROOT"
+python scripts/verify_deployment.py --api <url> --frontend <url>
 ```
-PyTorch is not in the requirements files; install the build for your platform (preinstalled on Colab).
-`ml/tests/test_torch_dataset.py` is skipped automatically when torch is absent.
 
 ## Conventions
-- Python 3.10+, type hints, ruff (line length 100). Raise specific errors (`DatasetError`, `PreprocessingError`); no silent fallbacks.
-- TypeScript strict. All API calls go through `src/services/api.ts`; no business logic in page components.
-- Tests accompany code. Synthetic fixtures (`ml/tests/conftest.py`) mimic dataset *structure* only and must never be shown as real data.
-- Prefer the simplest thing that is correct. Verify against the real dataset where a test can only check internal consistency.
+- Python 3.10+, type hints, ruff. Raise specific errors; no silent fallbacks.
+- TypeScript strict. API calls only through `src/services/api.ts`; `src/types/api.ts` mirrors backend schemas.
+- Tests accompany code. Synthetic fixtures mimic dataset *structure* only and must never be shown as real data. The backend test checkpoint is untrained and test-only.
+- Prefer the simplest thing that is correct; verify against the real dataset wherever a test can only check internal consistency.
 
 ## Status
-See README "Project status". Update it whenever a stage completes.
+See the README "Project status" table; update it whenever a stage completes.

@@ -15,7 +15,9 @@ from ml.checkpoint import load_checkpoint, sha256_file
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("checkpoint", type=Path)
     args = ap.parse_args(argv)
     loaded = load_checkpoint(args.checkpoint)  # also validates the file
