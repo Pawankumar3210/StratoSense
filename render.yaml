@@ -1,0 +1,31 @@
+# Render Blueprint for the StratoSense API (Docker, CPU inference).
+# Memory: PyTorch plus the model needs more than 512 MB. Render's Free and Starter instances have
+# 512 MB, so this blueprint targets Standard (2 GB). A Free instance also sleeps after 15 minutes
+# idle (about a minute to wake) and loses its filesystem, so the model is re-downloaded on each
+# cold start. Verify current plans on render.com/pricing before choosing.
+services:
+  - type: web
+    name: stratosense-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    plan: standard
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: MODEL_VERSION
+        value: 1.0.0
+      - key: MODEL_DEVICE
+        value: cpu
+      - key: MAX_UPLOAD_MB
+        value: "50"
+      - key: MAX_IMAGE_PIXELS
+        value: "4194304"
+      - key: CORS_ORIGINS # exact frontend origin, e.g. https://stratosense.vercel.app
+        sync: false
+      - key: MODEL_ARTIFACT_URL # public https URL of the checkpoint (GitHub Release / Hugging Face)
+        sync: false
+      - key: MODEL_SHA256 # from `python -m ml.package_model`
+        sync: false
