@@ -32,7 +32,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
         </div>
         <nav aria-label="Primary" className="flex-1 overflow-y-auto px-3 pb-6">
           <ul className="space-y-0.5">
-            {NAV_ITEMS.map(({ id, path, label, icon: Icon, status }) => (
+            {NAV_ITEMS.map(({ id, path, label, icon: Icon }) => (
               <li key={id}>
                 <NavLink
                   to={path}
@@ -47,11 +47,6 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                     <>
                       <Icon size={17} className={isActive ? "text-accent" : undefined} aria-hidden />
                       <span className="flex-1">{label}</span>
-                      {status === "planned" && (
-                        <span className="rounded border border-line px-1.5 py-px text-[11px] text-muted">
-                          Planned
-                        </span>
-                      )}
                     </>
                   )}
                 </NavLink>

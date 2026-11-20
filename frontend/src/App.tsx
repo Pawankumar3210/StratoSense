@@ -1,18 +1,34 @@
+import { Suspense, lazy } from "react";
 import { Route, Routes } from "react-router-dom";
+import { Spinner } from "@/components/common/ui";
 import { AppShell } from "@/components/layout/AppShell";
-import { NAV_ITEMS } from "@/components/layout/navigation";
+import About from "@/pages/About";
+import Analyze from "@/pages/Analyze";
+import Gallery from "@/pages/Gallery";
+import Methodology from "@/pages/Methodology";
+import Mission from "@/pages/Mission";
 import NotFound from "@/pages/NotFound";
 import Overview from "@/pages/Overview";
-import PlannedPage from "@/pages/PlannedPage";
+const Performance = lazy(() => import("@/pages/Performance"));
 
 export default function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<Overview />} />
-        {NAV_ITEMS.filter((n) => n.status === "planned").map((n) => (
-          <Route key={n.id} path={n.path} element={<PlannedPage id={n.id} />} />
-        ))}
+        <Route path="analyze" element={<Analyze />} />
+        <Route path="samples" element={<Gallery />} />
+        <Route
+          path="performance"
+          element={
+            <Suspense fallback={<Spinner label="Loading…" />}>
+              <Performance />
+            </Suspense>
+          }
+        />
+        <Route path="mission" element={<Mission />} />
+        <Route path="methodology" element={<Methodology />} />
+        <Route path="about" element={<About />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
