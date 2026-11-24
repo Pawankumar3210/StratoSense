@@ -8,6 +8,11 @@ version = "0.1.0"
 description = "StratoSense: deep-learning cloud segmentation for four-band Landsat 8 imagery."
 requires-python = ">=3.10"
 readme = "README.md"
+license = { text = "Apache-2.0" }
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+]
 # Runtime dependencies for the shared ML package (preprocessing, dataset, scene
 # reconstruction). PyTorch is intentionally NOT listed here: install it with the
 # wheel that matches your platform (see docs/deployment.md).

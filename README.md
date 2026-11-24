@@ -73,4 +73,6 @@ equirectangular image shipped in the MIT-licensed `three-globe` package; Blue Ma
 before redistributing. 3D rendering: Three.js, React Three Fiber, drei. Charts: Recharts.
 
 ## Team and licence
-Add team credits here. **No project licence has been chosen**: add a `LICENSE` file before publishing.
+StratoSense contributors. The source code is released under the **Apache License 2.0**; see
+[`LICENSE`](LICENSE). The 38-Cloud dataset is distributed separately under Apache 2.0 and is
+not redistributed here beyond a few attributed demonstration patches.

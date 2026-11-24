@@ -197,6 +197,21 @@ def train_model(
         if entry["val_iou"] > best_iou:
             best_iou, best_epoch, stale = entry["val_iou"], epoch, 0
             best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+            # Keep a usable checkpoint on disk while training continues, so an interrupted
+            # long run still leaves the best weights. The final save below replaces it with
+            # the validation-selected threshold.
+            save_checkpoint(
+                checkpoint_path,
+                model,
+                stats=stats,
+                training_config=cfg.to_dict(),
+                best_val_score=best_iou,
+                threshold=0.5,
+                model_version=model_version,
+                dataset=dataset_info,
+                input_bands=cfg.bands,
+                extra={"best_epoch": best_epoch, "interim": True, "device": str(device)},
+            )
         else:
             stale += 1
             if stale >= cfg.early_stopping_patience:
@@ -272,11 +287,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--version", default="1.0.0")
     p.add_argument("--epochs", type=int)
+    p.add_argument("--patience", type=int, help="Early-stopping patience in epochs")
     p.add_argument("--batch-size", type=int)
     p.add_argument("--lr", type=float)
     p.add_argument("--encoder-filters", type=int, nargs="+")
     p.add_argument("--bottleneck-filters", type=int)
-    p.add_argument("--max-train-patches", type=int, help="Debug: limit training patches")
+    p.add_argument("--max-train-patches", type=int, help="CPU scale: limit training patches")
+    p.add_argument(
+        "--max-val-patches", type=int, help="CPU scale: limit validation patches for scoring"
+    )
     p.add_argument("--all-patches", action="store_true", help="Do not restrict to nonempty patches")
     p.add_argument("--num-workers", type=int, default=2)
     p.add_argument("--device", default="auto")
@@ -286,6 +305,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg = replace(TrainConfig(), bands=bands, in_channels=len(bands))
     overrides = {
         "max_epochs": args.epochs,
+        "early_stopping_patience": args.patience,
         "batch_size": args.batch_size,
         "learning_rate": args.lr,
         "encoder_filters": tuple(args.encoder_filters) if args.encoder_filters else None,
@@ -305,6 +325,8 @@ def main(argv: list[str] | None = None) -> int:
     val_records = records_for_scenes(records, val_scenes)
     if args.max_train_patches:
         train_records = train_records[: args.max_train_patches]
+    if args.max_val_patches:
+        val_records = val_records[: args.max_val_patches]
 
     stats = NormalizationStats.load(args.stats)
     if stats.provenance.get("train_scenes") != train_scenes:
@@ -332,6 +354,9 @@ def main(argv: list[str] | None = None) -> int:
             "n_train_patches": len(train_records),
             "n_val_patches": len(val_records),
             "nonempty_only": cfg.use_nonempty_patches_only,
+            "max_train_patches": args.max_train_patches,
+            "max_val_patches": args.max_val_patches,
+            "cpu_scaled": bool(args.max_train_patches or args.max_val_patches),
         },
     )
     from ml.checkpoint import load_checkpoint
