@@ -135,8 +135,15 @@ def train_pairs(root: Path, per_scene: int, seed: int) -> list[tuple[str, Path]]
     pairs: list[tuple[str, Path]] = []
     for name in chosen:
         for band in BANDS:
-            pairs.append((f"{TRAIN_DIR}/train_{band}/{band}_{name}.TIF", target / f"train_{band}" / f"{band}_{name}.TIF"))
-        pairs.append((f"{TRAIN_DIR}/train_gt/gt_{name}.TIF", target / "train_gt" / f"gt_{name}.TIF"))
+            pairs.append(
+                (
+                    f"{TRAIN_DIR}/train_{band}/{band}_{name}.TIF",
+                    target / f"train_{band}" / f"{band}_{name}.TIF",
+                )
+            )
+        pairs.append(
+            (f"{TRAIN_DIR}/train_gt/gt_{name}.TIF", target / "train_gt" / f"gt_{name}.TIF")
+        )
     print(f"training subset: {len(chosen)} patches from {len(by_scene)} scenes")
     return pairs
 
@@ -147,7 +154,12 @@ def test_pairs(root: Path) -> list[tuple[str, Path]]:
     pairs: list[tuple[str, Path]] = []
     for name in names:
         for band in BANDS:
-            pairs.append((f"{TEST_DIR}/test_{band}/{band}_{name}.TIF", target / f"test_{band}" / f"{band}_{name}.TIF"))
+            pairs.append(
+                (
+                    f"{TEST_DIR}/test_{band}/{band}_{name}.TIF",
+                    target / f"test_{band}" / f"{band}_{name}.TIF",
+                )
+            )
     with (target / "test_sceneids_38-Cloud.csv").open(newline="", encoding="utf-8-sig") as handle:
         scenes = [line.strip() for line in handle if line.strip()][1:]
     for scene in scenes:
@@ -161,7 +173,9 @@ def test_pairs(root: Path) -> list[tuple[str, Path]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-root", type=Path, default=Path.home() / "stratosense-data" / "38-Cloud")
+    parser.add_argument(
+        "--data-root", type=Path, default=Path.home() / "stratosense-data" / "38-Cloud"
+    )
     parser.add_argument("--split", choices=["train", "test"], required=True)
     parser.add_argument("--per-scene", type=int, default=100, help="Training patches per scene")
     parser.add_argument("--seed", type=int, default=42)
@@ -172,7 +186,9 @@ def main(argv: list[str] | None = None) -> int:
     meta = metadata_pairs(root, args.split)
     print(f"metadata -> {root / (TRAIN_DIR if args.split == 'train' else TEST_DIR)}")
     fetch_many(meta, min(args.workers, len(meta)), "metadata")
-    pairs = train_pairs(root, args.per_scene, args.seed) if args.split == "train" else test_pairs(root)
+    pairs = (
+        train_pairs(root, args.per_scene, args.seed) if args.split == "train" else test_pairs(root)
+    )
     print(f"downloading {len(pairs)} files with {args.workers} workers")
     fetch_many(pairs, args.workers, args.split)
     print("done")

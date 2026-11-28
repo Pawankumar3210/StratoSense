@@ -21,7 +21,7 @@ Cite both papers listed in the dataset README:
 | Image dtype / scale | 16-bit; authors divide by 65,535 |
 | Label encoding | 0 = clear, 255 = cloud (any other values raise an error) |
 | Nodata | the black margin around each scene is zero in all bands |
-| Test labels | **complete-scene** masks only (`Entire_scene_gts/edited_corrected_gts_{scene_id}.TIF`) |
+| Test labels | **complete-scene** masks only (`Entire_scene_gts/edited_corrected_gts_{scene_id}.TIF`), stored as inverted 0/1 in the Kaggle distribution (0 = cloud, 1 = clear; per-patch training masks are 0/255) |
 
 ## Official test evaluation (what `ml/scene.py` implements)
 Read from the official `evaluation.m`:
@@ -37,12 +37,12 @@ that excludes nodata, as the product requires. The decision threshold is selecte
 ## Deviations from the authors' example code
 - The authors' training code splits validation randomly by patch (`val_ratio=0.2`), which puts neighbouring tiles of one scene on both sides (spatial leakage). We split by scene (`ml.dataset.split_scenes`, seeded SHA-256 ranking).
 
-## To confirm on the real data (run `notebooks/01_data_exploration.ipynb`)
-These were **not** verified because the dataset could not be downloaded in the build environment:
-- [ ] Training and test patch counts equal 8,400 / 9,201 and all four bands plus GT exist for every name.
-- [ ] CSV file names and column header as above; whether `*_nonempty.csv` ships with the Kaggle copy.
-- [ ] GT directory spelling (`train_gt` vs `train_gts`) and label values (0/255).
-- [ ] Reconstructed grid size vs reference mask size for each test scene (padding assumption; notebook §4).
-- [ ] Whether any cloud labels fall on nodata pixels (notebook §5).
-- [ ] Final decision on `use_nonempty_patches_only` (default true) after comparing the official list with the ≥80%-valid rule.
-- [ ] Record the outcomes here, then compute `artifacts/normalization.json`.
+## Verified on the real Kaggle distribution (2026-11-24)
+- [x] Training and test patch counts equal 8,400 / 9,201; all four bands exist for every name and every training name has a GT.
+- [x] CSV names and headers match this document; the Kaggle copy ships `training_patches_38-cloud_nonempty.csv` with 5,155 names.
+- [x] Training GT lives in `train_gt`; per-patch labels are 0/255 (255 = cloud). Complete-scene test GT files use an **inverted 0/1 encoding (0 = cloud, 1 = clear)**, verified against the imagery; `decode_scene_mask` converts them to cloud = 1.
+- [x] All 20 test scenes have complete rectangular grids (420–576 tiles); every padded grid is at least as large as its reference mask, so the centred-crop assumption holds.
+- [x] A 300-patch spot-check found no cloud labels on nodata pixels; nodata is excluded from loss, metrics and coverage regardless.
+- [x] `use_nonempty_patches_only = true`; 5,155 nonempty patches, split into 4,009 training and 1,146 validation patches across 14/4 scenes.
+- [x] Normalization stats computed from 550,280,460 valid training pixels and saved to `artifacts/normalization.json`.
+- [x] Class balance on the nonempty training patches: 49.0% cloud overall (372,429,305 / 760,135,680 pixels), varying from near 0% to 93% by scene.

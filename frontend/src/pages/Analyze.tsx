@@ -1,3 +1,4 @@
+import { Cpu, FileCheck2, Layers3, Timer } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BandVerifier } from "@/components/analysis/BandVerifier";
@@ -7,7 +8,7 @@ import { HistoryList } from "@/components/analysis/HistoryList";
 import { ResultViewer } from "@/components/analysis/ResultViewer";
 import { SampleCard } from "@/components/analysis/SampleCard";
 import { UploadPanel } from "@/components/analysis/UploadPanel";
-import { Badge, Button, EmptyState, ErrorMessage, Section, Spinner } from "@/components/common/ui";
+import { Badge, Button, EmptyState, ErrorMessage, PageHeader, Section, Spinner } from "@/components/common/ui";
 import { useApiStatusContext } from "@/contexts/ApiStatusContext";
 import { useHistory } from "@/contexts/HistoryContext";
 import { useSamples } from "@/hooks/useSamples";
@@ -24,6 +25,12 @@ type Stage =
 
 const THRESHOLD_DEBOUNCE_MS = 250;
 
+const WORKFLOW = [
+  ["01", "Select", "A 38-Cloud sample or your own GeoTIFF."],
+  ["02", "Verify", "Confirm the four-band order before inference."],
+  ["03", "Inspect", "Compare the mask, coverage and exports."],
+];
+
 function Running({ label }: { label: string }) {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
@@ -31,12 +38,17 @@ function Running({ label }: { label: string }) {
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="rounded-md border border-line px-6 py-10 text-center" aria-live="polite">
-      <Spinner label={label} />
-      <div className="mx-auto mt-4 h-1.5 max-w-xs overflow-hidden rounded-full bg-active">
-        <div className="h-full w-1/3 animate-[slide_1.4s_ease-in-out_infinite] rounded-full bg-accent" />
+    <div className="ss-panel relative overflow-hidden px-6 py-12 text-center" aria-live="polite">
+      <div className="ss-scanbeam" />
+      <div className="relative mx-auto grid h-16 w-16 place-items-center">
+        <span className="absolute inset-0 rounded-full border border-line-strong" />
+        <span className="ss-orbit absolute inset-2 rounded-full border border-dashed border-accent/40" />
+        <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_12px_var(--accent)]" />
+        <Spinner label="" />
       </div>
-      <p className="mt-3 text-xs text-muted tabular-nums">
+      <p className="mt-5 text-sm font-medium">{label}</p>
+      <div className="ss-progress mx-auto mt-5 max-w-xs" />
+      <p className="mt-4 text-xs tabular-nums text-muted">
         {seconds}s elapsed. The U-Net runs on the server’s CPU, so large scenes can take a minute or more.
       </p>
     </div>
@@ -96,7 +108,6 @@ export default function Analyze() {
     [showResult],
   );
 
-  // Deep links: /analyze?sample=<id> starts a sample run; /analyze?analysis=<id> reopens a result.
   useEffect(() => {
     const sample = params.get("sample");
     const analysis = params.get("analysis");
@@ -117,8 +128,6 @@ export default function Analyze() {
     }
   }, [params, modelReady, runSample, setParams, showResult, history]);
 
-  // Changing the threshold re-queries the backend (no model re-run) after a short pause. A refetch
-  // only happens when the threshold differs from the one the shown result was computed at.
   const analysisId = stage.kind === "result" ? stage.analysis.analysis_id : null;
   const shownThreshold = stage.kind === "result" ? stage.analysis.threshold : null;
   useEffect(() => {
@@ -165,67 +174,89 @@ export default function Analyze() {
   }
 
   const reset = () => setStage({ kind: "idle" });
+  const modelBadge = status.state === "checking" ? "Checking model" : modelReady ? "Model ready" : "Model unavailable";
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <header className="max-w-2xl">
-        <h1 className="text-3xl font-semibold tracking-tight">Analyze</h1>
-        <p className="mt-3 leading-relaxed text-muted">
-          Pick a 38-Cloud sample or upload your own four-band GeoTIFF. The model labels every pixel as cloud or clear and
-          reports coverage over the valid pixels.
-        </p>
-      </header>
+    <div className="space-y-7">
+      <PageHeader
+        eyebrow="Analysis console / 4-band inference"
+        title="Analyze"
+        description="Pick a 38-Cloud sample or upload your own four-band GeoTIFF. The model labels every pixel as cloud or clear and reports coverage over the valid pixels."
+        aside={
+          <div className="flex items-center gap-2">
+            <span className={`h-1.5 w-1.5 rounded-full ${modelReady ? "bg-ok shadow-[0_0_10px_var(--ok)]" : "bg-warn"}`} aria-hidden />
+            <Badge tone={modelReady ? "ok" : "warn"}>{modelBadge}</Badge>
+          </div>
+        }
+      />
 
-      {blockedReason && (
-        <div className="mt-6">
-          <ErrorMessage>{blockedReason}</ErrorMessage>
-        </div>
-      )}
-
-      <div className="mt-8">
-        {stage.kind === "idle" && (
-          <>
-            <div role="tablist" aria-label="Image source" className="mb-5 flex gap-1 border-b border-line">
-              {(["upload", "samples"] as const).map((t) => (
-                <button
-                  key={t}
-                  role="tab"
-                  type="button"
-                  aria-selected={tab === t}
-                  onClick={() => setTab(t)}
-                  className={`-mb-px border-b-2 px-4 py-2 text-sm ${tab === t ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}
-                >
-                  {t === "upload" ? "Upload GeoTIFF" : "Sample library"}
-                </button>
-              ))}
+      <div className="grid gap-2.5 sm:grid-cols-3">
+        {WORKFLOW.map(([n, title, body]) => (
+          <div key={n} className="flex items-start gap-3 rounded-xl border border-line bg-[rgb(255_255_255/0.02)] px-3.5 py-3">
+            <span className="ss-mono text-[10px] text-accent">{n}</span>
+            <div>
+              <div className="text-xs font-medium">{title}</div>
+              <div className="mt-0.5 text-[11px] leading-relaxed text-muted">{body}</div>
             </div>
-            {tab === "upload" ? (
-              <UploadPanel disabled={!modelReady} onFile={onFile} />
-            ) : samples.result.state === "loading" ? (
-              <Spinner label="Loading samples…" />
-            ) : samples.result.state === "error" ? (
-              <ErrorMessage onRetry={samples.reload}>{samples.result.message}</ErrorMessage>
-            ) : samples.result.samples.length === 0 ? (
-              <EmptyState title="No sample images are available on this server">
-                Samples are real 38-Cloud patches prepared with <code>python -m ml.prepare_samples</code>. You can still
-                upload your own GeoTIFF.
-              </EmptyState>
-            ) : (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {samples.result.samples.map((s) => (
-                  <SampleCard
-                    key={s.id}
-                    sample={s}
-                    action={
-                      <Button variant="primary" disabled={!modelReady} onClick={() => void runSample(s.id)}>
-                        Analyze sample
-                      </Button>
-                    }
-                  />
+          </div>
+        ))}
+      </div>
+
+      {blockedReason && <ErrorMessage>{blockedReason}</ErrorMessage>}
+
+      <div>
+        {stage.kind === "idle" && (
+          <div className="ss-panel ss-panel-flush overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+              <div>
+                <div className="ss-eyebrow">Image source</div>
+                <p className="mt-1 text-xs text-muted">Choose a bundled scene or inspect your own raster.</p>
+              </div>
+              <div role="tablist" aria-label="Image source" className="ss-segment">
+                {(["upload", "samples"] as const).map((t) => (
+                  <button
+                    key={t}
+                    role="tab"
+                    type="button"
+                    aria-selected={tab === t}
+                    data-active={tab === t}
+                    onClick={() => setTab(t)}
+                    className="ss-tab"
+                  >
+                    {t === "upload" ? "Upload GeoTIFF" : "Sample library"}
+                  </button>
                 ))}
               </div>
-            )}
-          </>
+            </div>
+            <div className="p-4 sm:p-5">
+              {tab === "upload" ? (
+                <UploadPanel disabled={!modelReady} onFile={onFile} />
+              ) : samples.result.state === "loading" ? (
+                <Spinner label="Loading samples…" />
+              ) : samples.result.state === "error" ? (
+                <ErrorMessage onRetry={samples.reload}>{samples.result.message}</ErrorMessage>
+              ) : samples.result.samples.length === 0 ? (
+                <EmptyState title="No sample images are available on this server">
+                  Samples are real 38-Cloud patches prepared with <code>python -m ml.prepare_samples</code>. You can still
+                  upload your own GeoTIFF.
+                </EmptyState>
+              ) : (
+                <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                  {samples.result.samples.map((s) => (
+                    <SampleCard
+                      key={s.id}
+                      sample={s}
+                      action={
+                        <Button variant="primary" disabled={!modelReady} onClick={() => void runSample(s.id)} className="!px-3 !py-1.5 !text-xs">
+                          Analyze sample
+                        </Button>
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         )}
 
         {stage.kind === "inspecting" && <Running label={`Checking ${stage.filename}…`} />}
@@ -241,42 +272,67 @@ export default function Analyze() {
         )}
 
         {stage.kind === "result" && (
-          <div className="space-y-6">
+          <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-lg font-semibold break-all">{stage.analysis.filename}</h2>
+              <div className="min-w-0">
+                <div className="ss-eyebrow">Analysis complete</div>
+                <h2 className="mt-1 break-all text-lg font-semibold tracking-tight">{stage.analysis.filename}</h2>
+              </div>
               <Badge>{stage.analysis.source === "sample" ? "38-Cloud sample" : "Your upload"}</Badge>
               <Badge>Sensor: {stage.analysis.sensor ?? "unknown"}</Badge>
               <Button variant="secondary" onClick={reset} className="ml-auto">
                 New analysis
               </Button>
             </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="ss-stat">
+                <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-dim"><Layers3 size={12} aria-hidden /> Raster</div>
+                <div className="ss-stat-value mt-2 text-lg">{stage.analysis.width} × {stage.analysis.height}</div>
+              </div>
+              <div className="ss-stat">
+                <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-dim"><Cpu size={12} aria-hidden /> Device</div>
+                <div className="ss-stat-value mt-2 text-lg uppercase">{stage.analysis.device}</div>
+              </div>
+              <div className="ss-stat">
+                <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-dim"><Timer size={12} aria-hidden /> Runtime</div>
+                <div className="ss-stat-value mt-2 text-lg">{stage.analysis.processing_time_seconds.toFixed(2)}s</div>
+              </div>
+              <div className="ss-stat">
+                <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-dim"><FileCheck2 size={12} aria-hidden /> Threshold</div>
+                <div className="ss-stat-value mt-2 text-lg">{applied.toFixed(2)}</div>
+              </div>
+            </div>
+
             {stage.analysis.warnings.map((w) => (
-              <p key={w} className="text-sm text-warn">
+              <p key={w} className="rounded-xl border border-warn/30 bg-warn/5 px-3.5 py-2.5 text-sm text-warn">
                 {w}
               </p>
             ))}
-            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-              <ResultViewer key={stage.analysis.analysis_id} analysis={stage.analysis} threshold={applied} />
-              <div className="space-y-8">
+
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_23rem]">
+              <div className="min-w-0">
+                <ResultViewer key={stage.analysis.analysis_id} analysis={stage.analysis} threshold={applied} />
+              </div>
+              <div className="space-y-5">
                 {thresholdError && <ErrorMessage>{thresholdError}</ErrorMessage>}
                 <CoveragePanel analysis={stage.analysis} threshold={threshold} pending={pending} onThreshold={setThreshold} />
                 <ExportMenu analysisId={stage.analysis.analysis_id} threshold={applied} />
               </div>
             </div>
-            <p className="text-xs text-muted">
+
+            <p className="text-xs leading-relaxed text-muted">
               Results are kept on the server only temporarily (until {new Date(stage.analysis.expires_at).toLocaleTimeString()})
-              and then deleted. <Link to="/" className="underline underline-offset-4">Session history</Link> lists recent runs.
+              and then deleted. <Link to="/" className="ss-link">Session history</Link> lists recent runs.
             </p>
           </div>
         )}
       </div>
 
       {stage.kind !== "idle" && stage.kind !== "result" ? null : (
-        <div className="mt-14">
-          <Section title="Recent analyses in this session">
-            <HistoryList compact />
-          </Section>
-        </div>
+        <Section title="Recent analyses in this session" eyebrow="Session buffer">
+          <HistoryList compact />
+        </Section>
       )}
     </div>
   );

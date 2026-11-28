@@ -10,6 +10,7 @@ from ml.dataset import (
     PatchName,
     build_patch_index,
     decode_mask,
+    decode_scene_mask,
     filter_nonempty,
     load_patch,
     read_names_csv,
@@ -145,6 +146,16 @@ def test_decode_mask_accepts_0_255_and_rejects_other_encodings():
         decode_mask(np.array([[0, 1]], dtype=np.uint8))  # unexpected encoding
     with pytest.raises(DatasetError):
         decode_mask(np.array([[0, 128, 255]], dtype=np.uint8))
+
+
+def test_decode_scene_mask_accepts_both_official_encodings():
+    # Entire_scene_gts are inverted (0 = cloud, 1 = clear); training patches are 0/255.
+    assert decode_scene_mask(np.array([[0, 1]], dtype=np.uint8)).tolist() == [[1, 0]]
+    assert decode_scene_mask(np.array([[0, 255]], dtype=np.uint8)).tolist() == [[0, 1]]
+    assert decode_scene_mask(np.array([[1, 1]], dtype=np.uint8)).tolist() == [[0, 0]]
+    assert decode_scene_mask(np.array([[0, 0]], dtype=np.uint8)).tolist() == [[1, 1]]
+    with pytest.raises(DatasetError):
+        decode_scene_mask(np.array([[0, 128]], dtype=np.uint8))
 
 
 # ---- scene-level split ---------------------------------------------------------------

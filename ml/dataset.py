@@ -297,6 +297,24 @@ def decode_mask(mask: np.ndarray) -> np.ndarray:
     return (mask == MASK_CLOUD_VALUE).astype(np.uint8)
 
 
+def decode_scene_mask(mask: np.ndarray) -> np.ndarray:
+    """Decode a complete-scene ground truth to ``uint8 {0,1}`` with cloud = 1.
+
+    The Kaggle ``Entire_scene_gts`` TIFFs use an inverted 0/1 encoding: **0 = cloud,
+    1 = clear** (verified against the imagery and the per-patch training masks). Per-patch
+    training masks use 0/255 with 255 = cloud. Accept both explicit encodings and reject
+    anything else instead of guessing.
+    """
+    values = set(np.unique(mask).tolist())
+    if values <= {0, 1}:
+        return (mask == 0).astype(np.uint8)
+    if values <= {MASK_CLEAR_VALUE, MASK_CLOUD_VALUE}:
+        return (mask == MASK_CLOUD_VALUE).astype(np.uint8)
+    raise DatasetError(
+        f"Unexpected complete-scene label values {sorted(values)[:10]}; expected 0/1 or 0/255."
+    )
+
+
 def load_patch(record: PatchRecord) -> tuple[np.ndarray, np.ndarray | None]:
     """Load one patch as ``raw (4, 384, 384) uint16`` and ``mask (384, 384) uint8 {0,1}``."""
     bands = [_read_band(p) for p in record.band_paths]

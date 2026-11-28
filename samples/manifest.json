@@ -1,5 +1,138 @@
 {
   "dataset": "38-Cloud",
-  "attribution": "Mohajerani & Saeedi, Simon Fraser University. Apache License 2.0.",
-  "samples": []
+  "attribution": "38-Cloud dataset by S. Mohajerani and P. Saeedi (Simon Fraser University), Apache License 2.0. https://github.com/SorourMo/38-Cloud-A-Cloud-Segmentation-Dataset",
+  "samples": [
+    {
+      "id": "sample-01",
+      "name": "Patch 7\u00d77 \u00b7 0% cloud (reference)",
+      "scene_id": "LC08_L1TP_064014_20160420_20170223_01_T1",
+      "patch_name": "patch_139_7_by_7_LC08_L1TP_064014_20160420_20170223_01_T1",
+      "satellite": "Landsat 8",
+      "width": 384,
+      "height": 384,
+      "bands": [
+        "red",
+        "green",
+        "blue",
+        "nir"
+      ],
+      "split_note": "Patch from a validation scene held out from model training.",
+      "reference_cloud_percent": 0.0,
+      "files": {
+        "tif": "sample-01.tif",
+        "preview": "sample-01_preview.png",
+        "ground_truth": "sample-01_gt.png"
+      }
+    },
+    {
+      "id": "sample-02",
+      "name": "Patch 13\u00d721 \u00b7 0% cloud (reference)",
+      "scene_id": "LC08_L1TP_011002_20160620_20170323_01_T1",
+      "patch_name": "patch_309_13_by_21_LC08_L1TP_011002_20160620_20170323_01_T1",
+      "satellite": "Landsat 8",
+      "width": 384,
+      "height": 384,
+      "bands": [
+        "red",
+        "green",
+        "blue",
+        "nir"
+      ],
+      "split_note": "Patch from a validation scene held out from model training.",
+      "reference_cloud_percent": 0.22,
+      "files": {
+        "tif": "sample-02.tif",
+        "preview": "sample-02_preview.png",
+        "ground_truth": "sample-02_gt.png"
+      }
+    },
+    {
+      "id": "sample-03",
+      "name": "Patch 18\u00d79 \u00b7 19% cloud (reference)",
+      "scene_id": "LC08_L1TP_034034_20160520_20170223_01_T1",
+      "patch_name": "patch_366_18_by_9_LC08_L1TP_034034_20160520_20170223_01_T1",
+      "satellite": "Landsat 8",
+      "width": 384,
+      "height": 384,
+      "bands": [
+        "red",
+        "green",
+        "blue",
+        "nir"
+      ],
+      "split_note": "Patch from a validation scene held out from model training.",
+      "reference_cloud_percent": 18.79,
+      "files": {
+        "tif": "sample-03.tif",
+        "preview": "sample-03_preview.png",
+        "ground_truth": "sample-03_gt.png"
+      }
+    },
+    {
+      "id": "sample-04",
+      "name": "Patch 14\u00d711 \u00b7 54% cloud (reference)",
+      "scene_id": "LC08_L1TP_034034_20160520_20170223_01_T1",
+      "patch_name": "patch_284_14_by_11_LC08_L1TP_034034_20160520_20170223_01_T1",
+      "satellite": "Landsat 8",
+      "width": 384,
+      "height": 384,
+      "bands": [
+        "red",
+        "green",
+        "blue",
+        "nir"
+      ],
+      "split_note": "Patch from a validation scene held out from model training.",
+      "reference_cloud_percent": 53.66,
+      "files": {
+        "tif": "sample-04.tif",
+        "preview": "sample-04_preview.png",
+        "ground_truth": "sample-04_gt.png"
+      }
+    },
+    {
+      "id": "sample-05",
+      "name": "Patch 17\u00d716 \u00b7 92% cloud (reference)",
+      "scene_id": "LC08_L1TP_002054_20160520_20170324_01_T1",
+      "patch_name": "patch_336_17_by_16_LC08_L1TP_002054_20160520_20170324_01_T1",
+      "satellite": "Landsat 8",
+      "width": 384,
+      "height": 384,
+      "bands": [
+        "red",
+        "green",
+        "blue",
+        "nir"
+      ],
+      "split_note": "Patch from a validation scene held out from model training.",
+      "reference_cloud_percent": 91.99,
+      "files": {
+        "tif": "sample-05.tif",
+        "preview": "sample-05_preview.png",
+        "ground_truth": "sample-05_gt.png"
+      }
+    },
+    {
+      "id": "sample-06",
+      "name": "Patch 4\u00d712 \u00b7 100% cloud (reference)",
+      "scene_id": "LC08_L1TP_064014_20160420_20170223_01_T1",
+      "patch_name": "patch_78_4_by_12_LC08_L1TP_064014_20160420_20170223_01_T1",
+      "satellite": "Landsat 8",
+      "width": 384,
+      "height": 384,
+      "bands": [
+        "red",
+        "green",
+        "blue",
+        "nir"
+      ],
+      "split_note": "Patch from a validation scene held out from model training.",
+      "reference_cloud_percent": 100.0,
+      "files": {
+        "tif": "sample-06.tif",
+        "preview": "sample-06_preview.png",
+        "ground_truth": "sample-06_gt.png"
+      }
+    }
+  ]
 }

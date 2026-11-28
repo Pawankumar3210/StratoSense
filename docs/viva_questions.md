@@ -12,7 +12,7 @@ Classification gives one label per image; semantic segmentation gives a label pe
 
 **3. Explain the U-Net architecture.**
 
-An encoder-decoder CNN. The encoder (32, 64, 128, 256 filters) halves resolution at each level to capture context; a 512-filter bottleneck sits at the bottom; the decoder upsamples back with transposed convolutions. Skip connections concatenate each encoder feature map into the decoder level of the same resolution. The head is a 1×1 conv giving one logit per pixel.
+An encoder-decoder CNN. The encoder halves resolution at each level to capture context, a bottleneck sits at the bottom, and the decoder upsamples back with transposed convolutions. Skip connections concatenate each encoder feature map into the decoder level of the same resolution. The head is a 1×1 conv giving one logit per pixel. The architecture is width-configurable: the shipped CPU-trained model uses 16/32/64/128 filters and a 256-filter bottleneck (1.94 M parameters); the full-width 32/64/128/256 + 512 configuration (7.76 M) is available for GPU training.
 
 **4. What do the encoder and the decoder each do?**
 
@@ -28,7 +28,7 @@ Red, green, blue and near-infrared (Landsat 8 bands 4, 3, 2, 5). Visible bands s
 
 **7. What is near-infrared and why might it help?**
 
-Light at about 0.85–0.88 µm, just beyond visible. Surfaces and clouds reflect it differently from visible light. Whether it improves this model is an empirical question answered by the RGB vs RGB+NIR experiment; we do not assume it helps.
+Light at about 0.85–0.88 µm, just beyond visible. Surfaces and clouds reflect it differently from visible light. Whether it improves this model is an empirical question; the optional RGB vs RGB+NIR experiment was not run in this CPU-only build, so we do not claim a gain from NIR.
 
 **8. What would happen if you fed a normal RGB photo to the model?**
 
@@ -72,7 +72,7 @@ Information from evaluation data influencing training. Splitting patches randoml
 
 **18. How was the decision threshold chosen, and why not tune it on the test set?**
 
-By sweeping 0.05–0.95 on validation patches and taking the highest pooled IoU. Tuning on test would make the test score optimistic because the test set would no longer be unseen.
+By sweeping 0.05–0.95 on validation patches and taking the highest pooled IoU; the sweep selected 0.40 (validation IoU 0.8249). Tuning on test would make the test score optimistic because the test set would no longer be unseen.
 
 **19. Why are test scenes evaluated as complete scenes?**
 
@@ -136,7 +136,8 @@ A synthetic scene is padded, cut into official-named tiles and passed through a 
 
 **34. Which parts of the system are tested, and what was not verified?**
 
-ML, API and frontend have automated suites and an end-to-end browser run. Verified only on synthetic fixtures until the real dataset is used; real-data checks, training results and public deployment are separate steps documented in dataset.md and deployment.md.
+ML, API and frontend have automated suites and an end-to-end browser run. The real 38-Cloud data has been verified and used for training and official test evaluation; public deployment is the remaining external step; local Docker serving and the 35-check verifier pass, and the process is
+documented in deployment.md.
 
 **35. What are the main limitations and future improvements?**
 

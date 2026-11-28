@@ -16,18 +16,21 @@ export function AppShell() {
   }, [navOpen]);
 
   return (
-    <div className="flex h-full">
+    <div className="ss-shell">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink"
       >
         Skip to content
       </a>
       <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onMenu={() => setNavOpen(true)} />
-        <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto px-5 py-8 outline-none lg:px-10 lg:py-12">
-          <Outlet />
+        <main id="main" tabIndex={-1} className="ss-main flex-1 overflow-y-auto outline-none">
+          <div className="relative mx-auto w-full max-w-[92rem] px-5 py-8 lg:px-10 lg:py-10">
+            <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-[linear-gradient(90deg,transparent,var(--line-strong),transparent)]" />
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

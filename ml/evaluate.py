@@ -32,7 +32,7 @@ from ml.dataset import (
     DatasetLayout,
     PatchRecord,
     build_patch_index,
-    decode_mask,
+    decode_scene_mask,
     load_patch,
 )
 from ml.metrics import (
@@ -67,7 +67,7 @@ def find_scene_gt(layout: DatasetLayout, scene_id: str) -> Path:
 
 def read_scene_gt(path: Path) -> np.ndarray:
     with rasterio.open(path) as src:
-        return decode_mask(src.read(1)).astype(bool)
+        return decode_scene_mask(src.read(1)).astype(bool)
 
 
 @torch.inference_mode()

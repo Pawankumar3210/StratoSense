@@ -1,3 +1,4 @@
+import { CheckCircle2, Layers3, ScanLine } from "lucide-react";
 import { useMemo, useState } from "react";
 import { previewUrl } from "@/services/api";
 import type { UploadResponse } from "@/types/api";
@@ -40,17 +41,23 @@ export function BandVerifier({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="ss-panel space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h3 className="font-semibold">{upload.filename}</h3>
+        <span className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-active text-accent">
+          <Layers3 size={18} aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <div className="ss-eyebrow">Band verification</div>
+          <h3 className="break-all font-semibold tracking-tight">{upload.filename}</h3>
+        </div>
         {identified ? <Badge tone="ok">Bands identified from file metadata</Badge> : <Badge tone="warn">Bands not identified in file</Badge>}
       </div>
 
-      <dl className="grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2">
+      <dl className="grid gap-x-8 text-sm sm:grid-cols-2">
         {facts.map(([k, v]) => (
-          <div key={k} className="flex gap-3 border-b border-line py-2">
-            <dt className="w-24 shrink-0 text-muted">{k}</dt>
-            <dd className="min-w-0 break-words">{v}</dd>
+          <div key={k} className="ss-data-row">
+            <dt>{k}</dt>
+            <dd className="break-words">{v}</dd>
           </div>
         ))}
       </dl>
@@ -61,14 +68,17 @@ export function BandVerifier({
       ))}
 
       <div>
-        <h4 className="text-sm font-medium">Assign the four bands</h4>
-        <div className="mt-3 grid gap-4 sm:grid-cols-4">
+        <div className="flex items-center gap-2">
+          <ScanLine size={14} className="text-accent" aria-hidden />
+          <h4 className="text-sm font-medium">Assign the four bands</h4>
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-4">
           {ROLES.map((role, i) => (
-            <div key={role}>
+            <div key={role} className="rounded-xl border border-line bg-[rgb(255_255_255/0.02)] p-2">
               <label className="block text-sm">
-                <span className="text-muted">{role}</span>
+                <span className="ss-eyebrow !text-muted">{role}</span>
                 <select
-                  className="mt-1 w-full rounded-md border border-line bg-raised px-2 py-2 text-sm"
+                  className="ss-input mt-1.5 !py-1.5"
                   value={bands[i]}
                   onChange={(e) => setBands(bands.map((b, j) => (j === i ? Number(e.target.value) : b)))}
                 >
@@ -83,18 +93,18 @@ export function BandVerifier({
               <img
                 alt={`${role} band preview`}
                 src={previewUrl(upload.upload_id, [bands[i]])}
-                className="mt-2 aspect-square w-full rounded border border-line bg-black object-contain"
+                className="mt-2 aspect-square w-full rounded-lg border border-line bg-black object-contain"
               />
             </div>
           ))}
         </div>
-        <div className="mt-4 flex items-center gap-4">
+        <div className="mt-4 flex flex-col gap-4 rounded-xl border border-line bg-[rgb(255_255_255/0.02)] p-3 sm:flex-row sm:items-center">
           <img
             alt="Natural-colour preview of the selected red, green and blue bands"
             src={previewUrl(upload.upload_id, bands.slice(0, 3))}
-            className="h-28 rounded border border-line bg-black"
+            className="h-28 w-full rounded-lg border border-line bg-black object-cover sm:w-36"
           />
-          <p className="max-w-md text-sm text-muted">
+          <p className="max-w-md text-sm leading-relaxed text-muted">
             Check that this looks like a natural-colour view of the scene and that the near-infrared band looks like a
             plausible grayscale image. A wrong band order gives misleading results.
           </p>
@@ -102,8 +112,8 @@ export function BandVerifier({
       </div>
 
       {!identified && (
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+        <label className="flex items-start gap-2.5 rounded-xl border border-line bg-[rgb(255_255_255/0.02)] p-3 text-sm">
+          <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
           <span>I confirm these bands are Red, Green, Blue and Near-infrared, in that order.</span>
         </label>
       )}
@@ -113,9 +123,9 @@ export function BandVerifier({
         </p>
       )}
 
-      <div className="flex gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button variant="primary" disabled={!canRun} onClick={() => onConfirm(bands, confirmed)}>
-          Run cloud detection
+          <CheckCircle2 size={15} aria-hidden /> Run cloud detection
         </Button>
         <Button variant="ghost" onClick={onCancel}>
           Choose a different file

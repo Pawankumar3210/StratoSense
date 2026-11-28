@@ -9,8 +9,8 @@
   scene-level split) normalization)                     size/type limits)
         │                        │
         ▼                        ▼
- ml/train.py (Colab GPU) ─► checkpoint (.pth + normalization + threshold)
-        │                        │  published as a versioned artifact, SHA-256 verified
+ ml/train.py (CPU or GPU) ─► checkpoint (.pth + normalization + threshold)
+        │                        │  packaged as a versioned artifact, SHA-256 verified (public hosting pending)
         ▼                        ▼
  ml/evaluate.py          backend/app/services/model_service.py (load once)
  (scene reconstruction)          │
@@ -32,6 +32,7 @@
 | Strict failures instead of silent coercion | Wrong dtype, band count, labels or checksums are rejected, never guessed. |
 | Nodata = all four bands zero; excluded from loss, metrics and coverage | Matches the black scene margin. |
 | Normalization from training scenes only, stored in the checkpoint | No leakage; identical transform at serve time. |
+| Width-configurable U-Net; shipped CPU checkpoint uses 16/32/64/128 + 256 | Trains in about 82 minutes on an 8-core CPU; the full-width configuration remains available for GPU runs. |
 | Scene-level split by seeded SHA-256 ranking | Deterministic, no spatial leakage between train and validation. |
 | Threshold selected on validation, stored in the checkpoint | Test scenes stay untouched. |
 | Official test protocol reproduced (non-overlapping tiles, centred crop) plus a valid-pixel variant | Comparable with published numbers and correct for the product. |

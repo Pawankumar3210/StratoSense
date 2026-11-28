@@ -8,6 +8,10 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
+# Runtime libraries required by the rasterio wheel and PyTorch's CPU kernels.
+RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 # CPU-only PyTorch (no GPU is assumed in production), then the API requirements.
 RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
 COPY backend/requirements.txt backend/requirements.txt

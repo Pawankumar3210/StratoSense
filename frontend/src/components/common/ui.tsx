@@ -1,5 +1,5 @@
-import { AlertTriangle, Loader2 } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
+import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 
 type Variant = "primary" | "secondary" | "ghost";
 
@@ -9,37 +9,42 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   const styles: Record<Variant, string> = {
-    primary: "bg-accent text-accent-ink hover:opacity-90",
-    secondary: "border border-line text-ink hover:bg-active",
-    ghost: "text-muted hover:text-ink",
+    primary: "ss-btn-primary",
+    secondary: "ss-btn-secondary",
+    ghost: "ss-btn-ghost",
   };
-  return (
-    <button
-      type="button"
-      {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${styles[variant]} ${className}`}
-    />
-  );
+  return <button type="button" {...props} className={`ss-btn ${styles[variant]} ${className}`} />;
 }
 
-export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "ok" | "warn" }) {
-  const tones = { neutral: "border-line text-muted", ok: "border-ok/50 text-ok", warn: "border-warn/60 text-warn" };
-  return <span className={`inline-flex items-center rounded border px-1.5 py-px text-[11px] ${tones[tone]}`}>{children}</span>;
+export function Badge({
+  children,
+  tone = "neutral",
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "ok" | "warn";
+}) {
+  const tones = { neutral: "", ok: "ss-badge-ok", warn: "ss-badge-warn" };
+  return <span className={`ss-badge ${tones[tone]}`}>{children}</span>;
 }
 
 export function Spinner({ label }: { label: string }) {
   return (
-    <span role="status" className="inline-flex items-center gap-2 text-sm text-muted">
-      <Loader2 size={16} className="animate-spin" aria-hidden /> {label}
+    <span role="status" className="inline-flex items-center gap-2.5 text-sm text-muted">
+      <span className="ss-spinner" aria-hidden /> {label}
     </span>
   );
 }
 
 export function ErrorMessage({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-md border border-bad/50 px-4 py-3 text-sm">
-      <AlertTriangle size={18} className="mt-0.5 shrink-0 text-bad" aria-hidden />
-      <div className="min-w-0 flex-1 break-words">{children}</div>
+    <div
+      role="alert"
+      className="flex items-start gap-3 rounded-2xl border border-bad/40 bg-bad/5 px-4 py-3 text-sm shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]"
+    >
+      <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-bad/30 bg-bad/10 text-bad">
+        <AlertTriangle size={15} aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1 break-words leading-relaxed">{children}</div>
       {onRetry && (
         <Button variant="ghost" onClick={onRetry} className="!px-2 !py-0.5">
           Try again
@@ -51,9 +56,13 @@ export function ErrorMessage({ children, onRetry }: { children: ReactNode; onRet
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-md border border-dashed border-line px-6 py-10 text-center">
-      <p className="font-medium">{title}</p>
-      {children && <div className="mx-auto mt-2 max-w-xl text-sm text-muted">{children}</div>}
+    <div className="relative overflow-hidden rounded-2xl border border-dashed border-line-strong px-6 py-10 text-center">
+      <div className="absolute inset-0 -z-10 bg-[radial-gradient(50%_80%_at_50%_0%,var(--accent-soft),transparent_72%)]" />
+      <div className="mx-auto mb-4 grid h-10 w-10 place-items-center rounded-full border border-line-strong bg-active">
+        <span className="ss-marker !relative !h-1.5 !w-1.5" aria-hidden />
+      </div>
+      <p className="font-medium tracking-tight">{title}</p>
+      {children && <div className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted">{children}</div>}
     </div>
   );
 }
@@ -75,15 +84,17 @@ export function Slider({
   onChange: (v: number) => void;
   format?: (v: number) => string;
 }) {
+  const pct = ((value - min) / (max - min)) * 100;
   return (
     <label className="block text-sm">
-      <span className="flex items-baseline justify-between text-muted">
-        {label}
-        <span className="text-ink">{format ? format(value) : value}</span>
+      <span className="flex items-baseline justify-between gap-4 text-muted">
+        <span className="ss-eyebrow !text-muted">{label}</span>
+        <span className="ss-mono text-xs text-ink">{format ? format(value) : value}</span>
       </span>
       <input
         type="range"
-        className="mt-2 w-full accent-[var(--accent)]"
+        className="ss-range mt-3"
+        style={{ "--pct": `${pct}%` } as CSSProperties}
         min={min}
         max={max}
         step={step}
@@ -94,15 +105,81 @@ export function Slider({
   );
 }
 
-export function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+export function Section({
+  title,
+  children,
+  aside,
+  eyebrow,
+  className = "",
+}: {
+  title: string;
+  children: ReactNode;
+  aside?: ReactNode;
+  eyebrow?: string;
+  className?: string;
+}) {
   return (
-    <section className="min-w-0">
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{title}</h2>
+    <section className={`ss-panel min-w-0 ${className}`}>
+      <div className="mb-4 flex min-h-8 flex-wrap items-center justify-between gap-3">
+        <div>
+          {eyebrow && <div className="ss-eyebrow mb-1.5">{eyebrow}</div>}
+          <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+        </div>
         {aside}
       </div>
-      <div className="mt-3">{children}</div>
+      {children}
     </section>
+  );
+}
+
+export function PageHeader({
+  eyebrow,
+  title,
+  description,
+  aside,
+  className = "",
+}: {
+  eyebrow: string;
+  title: string;
+  description: ReactNode;
+  aside?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <header className={`ss-page flex flex-col gap-6 md:flex-row md:items-end md:justify-between ${className}`}>
+      <div className="max-w-3xl">
+        <div className="ss-kicker">{eyebrow}</div>
+        <h1 className="ss-display mt-4 text-4xl sm:text-5xl">{title}</h1>
+        <div className="mt-4 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">{description}</div>
+      </div>
+      {aside && <div className="shrink-0">{aside}</div>}
+    </header>
+  );
+}
+
+export function Stat({
+  label,
+  value,
+  note,
+  tone = "accent",
+}: {
+  label: string;
+  value: ReactNode;
+  note?: ReactNode;
+  tone?: "accent" | "muted" | "ok" | "warn";
+}) {
+  const colors = {
+    accent: "text-accent",
+    muted: "text-ink",
+    ok: "text-ok",
+    warn: "text-warn",
+  };
+  return (
+    <div className="ss-stat">
+      <div className={`ss-stat-value ${colors[tone]}`}>{value}</div>
+      <div className="ss-stat-label">{label}</div>
+      {note && <div className="mt-2 text-[11px] leading-relaxed text-dim">{note}</div>}
+    </div>
   );
 }
 

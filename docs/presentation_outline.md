@@ -10,10 +10,10 @@
 8. **U-Net architecture** — Encoder/bottleneck/decoder with skip connections (use the schematic from the Methodology page).
 9. **Preprocessing and training** — Name-based matching, training-only normalization, scene-level split, BCE + Dice, early stopping, threshold on validation.
 10. **Evaluation metrics** — IoU, Dice, precision, recall, accuracy; scene reconstruction protocol; two protocols.
-11. **Experimental results** — *[from your `metrics.json`]* table, per-scene IoU, confusion matrix, example predictions, RGB vs RGB+NIR if run.
-12. **Live demonstration** — Open the hosted app (wake the server first): sample → reveal → threshold slider → exports; then upload a GeoTIFF with band verification.
+11. **Experimental results** — Valid-pixel scene-averaged IoU **0.6959**, Dice **0.7952** (pooled 0.7865 / 0.8805) at threshold 0.40; all-pixel IoU 0.3132 because nodata margins are scored. Show the per-scene table, confusion matrix and prediction comparisons; state that RGB vs RGB+NIR was not run.
+12. **Live demonstration** — Run the local Docker API and frontend preview (nothing is publicly hosted): sample → reveal → threshold slider → exports; then upload a GeoTIFF with band verification.
 13. **Limitations** — Landsat 8 only, shadows/bright surfaces, uncalibrated scores, CPU size limits, evaluated on one dataset.
 14. **Future scope** — Shadows, more sensors, calibration, georeferenced overlays, GPU serving.
 15. **Conclusion** — What was built, what was measured, what was learned.
 
-**Demo plan.** Keep a local copy running as fallback; have one sample and one prepared GeoTIFF ready; know the fallback if the host is asleep (about a minute to wake on a free plan).
+**Demo plan.** Start the local Docker container and frontend preview before the talk; have one sample and one prepared GeoTIFF ready. If a public deployment is added later, wake it a few minutes early and keep the local copy as fallback.
