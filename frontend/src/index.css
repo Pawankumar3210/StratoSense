@@ -24,6 +24,8 @@
   --accent-strong: #7c9cff;
   --accent-soft: rgb(99 231 255 / 0.12);
   --accent-ink: #031018;
+  --logo-cloud-a: #ffffff;
+  --logo-cloud-b: #c9efff;
   --warn: #ffc46b;
   --ok: #7af2c1;
   --bad: #ff7d8d;
@@ -57,6 +59,8 @@
   --accent-strong: #4b5cff;
   --accent-soft: rgb(0 127 153 / 0.08);
   --accent-ink: #ffffff;
+  --logo-cloud-a: #08192a;
+  --logo-cloud-b: #12415f;
   --warn: #9a5b00;
   --ok: #067a55;
   --bad: #b3261e;
