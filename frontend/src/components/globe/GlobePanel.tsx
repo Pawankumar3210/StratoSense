@@ -27,7 +27,7 @@ function GlobeFallback({ note }: { note?: string }) {
         aria-label="Illustration of the Earth"
         className="relative aspect-square h-[76%] rounded-full shadow-[0_0_80px_12px_rgb(99_231_255/0.2)]"
         style={{
-          backgroundImage: "url(/textures/earth-blue-marble-2k.jpg)",
+          backgroundImage: "url(/textures/earth-day-4k.jpg)",
           backgroundSize: "300% 100%",
           backgroundPosition: "38% 50%",
         }}

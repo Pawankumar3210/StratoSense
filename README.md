@@ -88,9 +88,9 @@ Landsat-8-style 16-bit data only; thin cloud/haze counts as cloud; shadows not m
 limits image size (default 2048 × 2048); results are measured on 38-Cloud only. The hosted instance may sleep on free plans (see deployment guide).
 
 ## Attribution
-Dataset: 38-Cloud by S. Mohajerani and P. Saeedi (Apache 2.0); citations in `docs/dataset.md`. Fonts: IBM Plex Sans (SIL OFL). Globe texture: a Blue Marble
-equirectangular image shipped in the MIT-licensed `three-globe` package; Blue Marble imagery originates from NASA, but confirm provenance on NASA's Visible Earth
-before redistributing. 3D rendering: Three.js, React Three Fiber, drei. Charts: Recharts.
+Dataset: 38-Cloud by S. Mohajerani and P. Saeedi (Apache 2.0); citations in `docs/dataset.md`. Fonts: IBM Plex Sans (SIL OFL). Globe textures: NASA Blue
+Marble and Black Marble imagery (public domain), sourced from the three.js examples; cloud, roughness and normal maps are derived from the same texture set.
+3D rendering: Three.js, React Three Fiber, drei. Charts: Recharts.
 
 ## Team and licence
 StratoSense contributors. The source code is released under the **Apache License 2.0**; see

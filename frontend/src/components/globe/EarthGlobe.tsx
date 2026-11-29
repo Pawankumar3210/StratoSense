@@ -1,106 +1,203 @@
 import { OrbitControls, Stars, useTexture } from "@react-three/drei";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { ComponentRef } from "react";
 import * as THREE from "three";
 
-const TEXTURE = "/textures/earth-blue-marble-2k.jpg";
-
-/** Decorative cloud layer: seeded value noise, unrelated to any model output. */
-function makeCloudTexture(): THREE.CanvasTexture {
-  const w = 512;
-  const h = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-  const img = ctx.createImageData(w, h);
-  let seed = 1337;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const grids = [8, 16, 32, 64].map((n) => Array.from({ length: (n + 1) * (n + 1) }, rand));
-  const sample = (g: number[], n: number, u: number, v: number) => {
-    const x = u * n;
-    const y = v * n;
-    const x0 = Math.floor(x);
-    const y0 = Math.floor(y);
-    const fx = x - x0;
-    const fy = y - y0;
-    const s = (a: number) => a * a * (3 - 2 * a);
-    const at = (i: number, j: number) => g[(j % (n + 1)) * (n + 1) + (i % n)];
-    const top = at(x0, y0) * (1 - s(fx)) + at(x0 + 1, y0) * s(fx);
-    const bot = at(x0, y0 + 1) * (1 - s(fx)) + at(x0 + 1, y0 + 1) * s(fx);
-    return top * (1 - s(fy)) + bot * s(fy);
-  };
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let value = 0;
-      [8, 16, 32, 64].forEach((n, i) => {
-        value += sample(grids[i], n, x / w, y / h) / 2 ** (i + 1);
-      });
-      const a = Math.max(0, (value - 0.52) * 3.2);
-      const o = (y * w + x) * 4;
-      img.data[o] = img.data[o + 1] = img.data[o + 2] = 255;
-      img.data[o + 3] = Math.min(255, a * 255);
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  return tex;
-}
+/**
+ * NASA Blue Marble / Black Marble imagery (public domain), distributed through the
+ * three.js examples. Clouds, roughness and normal maps are aligned to the day map.
+ */
+const DAY_MAP = "/textures/earth-day-4k.jpg";
+const NIGHT_MAP = "/textures/earth-night-4k.jpg";
+const CLOUD_MAP = "/textures/earth-clouds-2k.jpg";
+const ROUGHNESS_MAP = "/textures/earth-roughness-2k.jpg";
+const NORMAL_MAP = "/textures/earth-normal-2k.jpg";
+const SUN_POSITION: [number, number, number] = [4, 2.4, 3];
+const SUN_DIRECTION = new THREE.Vector3(...SUN_POSITION).normalize();
+const EARTH_TILT = THREE.MathUtils.degToRad(-23.4);
+const EARTH_START_ROTATION = -1.75;
 
 const ATMOSPHERE_VERT = `
-  varying vec3 vNormal;
+  varying vec3 vWorldNormal;
+  varying vec3 vWorldPosition;
   void main() {
-    vNormal = normalize(normalMatrix * normal);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-const ATMOSPHERE_FRAG = `
-  varying vec3 vNormal;
-  void main() {
-    float rim = pow(max(0.0, 0.62 - dot(vNormal, vec3(0.0, 0.0, 1.0))), 3.2);
-    gl_FragColor = vec4(0.34, 0.68, 1.0, 1.0) * rim * 0.85;
+    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+    vWorldPosition = worldPosition.xyz;
+    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * worldPosition;
   }
 `;
 
-/** Soft fresnel rim light: brightest at the limb, fading smoothly outward (no hard edges). */
+const ATMOSPHERE_FRAG = `
+  uniform vec3 uSunDirection;
+  uniform float uPower;
+  uniform float uIntensity;
+  varying vec3 vWorldNormal;
+  varying vec3 vWorldPosition;
+  void main() {
+    vec3 viewDir = normalize(cameraPosition - vWorldPosition);
+    float rim = pow(1.0 - abs(dot(viewDir, normalize(vWorldNormal))), uPower);
+    float sun = smoothstep(-0.45, 0.55, dot(normalize(vWorldNormal), normalize(uSunDirection)));
+    vec3 nightColor = vec3(0.03, 0.08, 0.22);
+    vec3 dayColor = vec3(0.30, 0.64, 1.0);
+    vec3 color = mix(nightColor, dayColor, sun);
+    gl_FragColor = vec4(color, rim * (0.18 + 0.82 * sun) * uIntensity);
+  }
+`;
+
+function makeGlowTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const center = size / 2;
+  const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
+  gradient.addColorStop(0, "rgba(80, 165, 255, 0.65)");
+  gradient.addColorStop(0.55, "rgba(52, 138, 255, 0.35)");
+  gradient.addColorStop(0.7, "rgba(24, 82, 200, 0.12)");
+  gradient.addColorStop(0.85, "rgba(8, 30, 80, 0.02)");
+  gradient.addColorStop(1, "rgba(8, 26, 72, 0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 function Atmosphere() {
+  const glow = useMemo(makeGlowTexture, []);
+  const innerUniforms = useMemo(
+    () => ({
+      uSunDirection: { value: SUN_DIRECTION },
+      uPower: { value: 3.4 },
+      uIntensity: { value: 0.5 },
+    }),
+    [],
+  );
+  useEffect(() => () => glow.dispose(), [glow]);
   return (
-    <mesh scale={1.22}>
-      <sphereGeometry args={[1, 64, 64]} />
-      <shaderMaterial
-        vertexShader={ATMOSPHERE_VERT}
-        fragmentShader={ATMOSPHERE_FRAG}
-        side={THREE.BackSide}
-        blending={THREE.AdditiveBlending}
-        transparent
-        depthWrite={false}
-      />
-    </mesh>
+    <>
+      <sprite position={[0, 0, -0.02]} scale={[3.2, 3.2, 1]} renderOrder={-1}>
+        <spriteMaterial
+          map={glow}
+          transparent
+          opacity={0.9}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </sprite>
+      <mesh scale={1.012} renderOrder={4}>
+        <sphereGeometry args={[1, 96, 96]} />
+        <shaderMaterial
+          vertexShader={ATMOSPHERE_VERT}
+          fragmentShader={ATMOSPHERE_FRAG}
+          uniforms={innerUniforms}
+          side={THREE.FrontSide}
+          blending={THREE.AdditiveBlending}
+          transparent
+          depthWrite={false}
+        />
+      </mesh>
+    </>
   );
 }
 
 function Earth({ paused }: { paused: boolean }) {
   const earth = useRef<THREE.Mesh>(null);
   const clouds = useRef<THREE.Mesh>(null);
-  const map = useTexture(TEXTURE);
-  const cloudTex = useMemo(makeCloudTexture, []);
-  map.colorSpace = THREE.SRGBColorSpace;
+  const [day, night, cloudMap, roughnessMap, normalMap] = useTexture([
+    DAY_MAP,
+    NIGHT_MAP,
+    CLOUD_MAP,
+    ROUGHNESS_MAP,
+    NORMAL_MAP,
+  ]) as THREE.Texture[];
+  const gl = useThree((state) => state.gl);
+
+  const material = useMemo(() => {
+    const anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    for (const texture of [day, night, cloudMap, roughnessMap, normalMap]) {
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
+      texture.anisotropy = anisotropy;
+    }
+    day.colorSpace = THREE.SRGBColorSpace;
+    night.colorSpace = THREE.SRGBColorSpace;
+    cloudMap.colorSpace = THREE.NoColorSpace;
+    roughnessMap.colorSpace = THREE.NoColorSpace;
+    normalMap.colorSpace = THREE.NoColorSpace;
+
+    const earthMaterial = new THREE.MeshStandardMaterial({
+      map: day,
+      normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap,
+      roughness: 1,
+      metalness: 0,
+    });
+    earthMaterial.onBeforeCompile = (shader) => {
+      shader.uniforms.uNightMap = { value: night };
+      shader.uniforms.uSunDirection = { value: SUN_DIRECTION };
+      shader.uniforms.uNightIntensity = { value: 1.3 };
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+          uniform sampler2D uNightMap;
+          uniform vec3 uSunDirection;
+          uniform float uNightIntensity;
+          varying vec3 vEarthWorldNormal;`,
+        )
+        .replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+          float earthSunDot = dot(normalize(vEarthWorldNormal), normalize(uSunDirection));
+          float nightMask = 1.0 - smoothstep(-0.18, 0.18, earthSunDot);
+          vec3 nightLights = texture2D(uNightMap, vMapUv).rgb;
+          totalEmissiveRadiance += nightLights * nightMask * uNightIntensity;`,
+        );
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+          varying vec3 vEarthWorldNormal;`,
+        )
+        .replace(
+          "#include <beginnormal_vertex>",
+          `#include <beginnormal_vertex>
+          vEarthWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`,
+        );
+    };
+    earthMaterial.customProgramCacheKey = () => "earth-night-lights-v1";
+    return earthMaterial;
+  }, [day, night, cloudMap, roughnessMap, normalMap, gl]);
+
+  useEffect(() => () => material.dispose(), [material]);
+
   useFrame((_, dt) => {
     if (paused) return;
-    if (earth.current) earth.current.rotation.y += dt * 0.05;
-    if (clouds.current) clouds.current.rotation.y += dt * 0.065;
+    if (earth.current) earth.current.rotation.y += dt * 0.042;
+    if (clouds.current) clouds.current.rotation.y += dt * 0.055;
   });
+
   return (
-    <group>
-      <mesh ref={earth}>
-        <sphereGeometry args={[1, 96, 96]} />
-        <meshStandardMaterial map={map} roughness={0.9} metalness={0} />
+    <group rotation={[0, 0, EARTH_TILT]}>
+      <mesh ref={earth} material={material} rotation={[0, EARTH_START_ROTATION, 0]} renderOrder={1}>
+        <sphereGeometry args={[1, 128, 128]} />
       </mesh>
-      <mesh ref={clouds}>
-        <sphereGeometry args={[1.012, 64, 64]} />
-        <meshStandardMaterial map={cloudTex} transparent opacity={0.5} depthWrite={false} />
+      <mesh ref={clouds} scale={1.008} rotation={[0, EARTH_START_ROTATION, 0]} renderOrder={2}>
+        <sphereGeometry args={[1, 128, 128]} />
+        <meshStandardMaterial
+          color="#ffffff"
+          alphaMap={cloudMap}
+          transparent
+          opacity={0.84}
+          roughness={1}
+          metalness={0}
+          depthWrite={false}
+        />
       </mesh>
       <Atmosphere />
     </group>
@@ -112,8 +209,8 @@ function Satellite({ paused }: { paused: boolean }) {
   const body = useRef<THREE.Group>(null);
   const t = useRef(0);
   const ring = useMemo(() => {
-    const pts = Array.from({ length: 129 }, (_, i) => {
-      const a = (i / 128) * Math.PI * 2;
+    const pts = Array.from({ length: 161 }, (_, i) => {
+      const a = (i / 160) * Math.PI * 2;
       return new THREE.Vector3(Math.cos(a) * 1.45, 0, Math.sin(a) * 1.45);
     });
     return new THREE.BufferGeometry().setFromPoints(pts);
@@ -126,19 +223,19 @@ function Satellite({ paused }: { paused: boolean }) {
     <group rotation={[0.35, 0, 0.5]}>
       <line>
         <primitive object={ring} attach="geometry" />
-        <lineBasicMaterial color="#68afff" transparent opacity={0.55} />
+        <lineBasicMaterial color="#68afff" transparent opacity={0.5} />
       </line>
       <group ref={body}>
         <mesh>
           <boxGeometry args={[0.05, 0.05, 0.05]} />
-          <meshStandardMaterial color="#f4b85b" emissive="#f4b85b" emissiveIntensity={0.5} />
+          <meshStandardMaterial color="#f4b85b" emissive="#f4b85b" emissiveIntensity={0.55} />
         </mesh>
-        <mesh position={[0.07, 0, 0]}>
-          <boxGeometry args={[0.08, 0.003, 0.04]} />
+        <mesh position={[0.075, 0, 0]}>
+          <boxGeometry args={[0.085, 0.003, 0.045]} />
           <meshStandardMaterial color="#57d8f2" />
         </mesh>
-        <mesh position={[-0.07, 0, 0]}>
-          <boxGeometry args={[0.08, 0.003, 0.04]} />
+        <mesh position={[-0.075, 0, 0]}>
+          <boxGeometry args={[0.085, 0.003, 0.045]} />
           <meshStandardMaterial color="#57d8f2" />
         </mesh>
       </group>
@@ -157,16 +254,20 @@ export default function EarthGlobe({ paused, onReady, resetSignal }: { paused: b
   }, [resetSignal]);
   return (
     <Canvas
-      camera={{ position: [0, 0.4, 3.4], fov: 42 }}
+      camera={{ position: [0, 0.3, 3.5], fov: 42 }}
       dpr={[1, 1.75]}
       gl={{ antialias: true, powerPreference: "high-performance" }}
-      onCreated={() => onReady?.()}
+      onCreated={({ gl }) => {
+        gl.toneMapping = THREE.ACESFilmicToneMapping;
+        gl.toneMappingExposure = 1.08;
+        onReady?.();
+      }}
       aria-label="Interactive 3D illustration of the Earth with an orbiting satellite"
     >
-      <color attach="background" args={["#071321"]} />
-      <ambientLight intensity={0.55} />
-      <directionalLight position={[4, 2, 3]} intensity={2.2} />
-      <Stars radius={60} depth={40} count={2200} factor={3} fade speed={paused ? 0 : 0.4} />
+      <color attach="background" args={["#030a13"]} />
+      <ambientLight intensity={0.045} />
+      <directionalLight position={SUN_POSITION} intensity={3.15} color="#fff6e8" />
+      <Stars radius={70} depth={45} count={3200} factor={2.6} fade speed={paused ? 0 : 0.32} />
       <Earth paused={paused} />
       <Satellite paused={paused} />
       <OrbitControls ref={controls} enablePan={false} minDistance={1.9} maxDistance={7} rotateSpeed={0.6} makeDefault />
